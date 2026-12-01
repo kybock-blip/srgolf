@@ -1125,7 +1125,7 @@ async function handleSheetPull(silent = false) {
 document.getElementById('pullFromSheetBtn').addEventListener('click', () => handleSheetPull(false));
 document.getElementById('quickRefreshBtn').addEventListener('click', () => handleSheetPull(false));
 
-async function saveToSheet(scope = 'groups') {
+async function saveToSheet(scope = 'pairing') {
   if (!isAdmin) return;
   saveState();
   const url = (document.getElementById('gasUrlInput')?.value || localStorage.getItem(GAS_URL_KEY) || DEFAULT_GAS_URL).trim();
@@ -1137,20 +1137,25 @@ async function saveToSheet(scope = 'groups') {
     return showToast('💾 조편성이 기기에 저장되었습니다. (시트 자동 반영은 관리자 연동 필요)');
   }
   try {
-    showToast(scope === 'groups' ? '조편성을 구글 시트에 저장 중...' : '구글 시트에 전체 저장 중...');
-    await fetch(url, {
+    showToast(scope === 'pairing' ? '조편성을 구글 시트에 저장 중...' : '구글 시트에 전체 저장 중...');
+    const res = await fetch(url, {
       method: 'POST',
-      mode: 'no-cors',
+      redirect: 'follow',
+      credentials: 'omit',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ pin: adminPin, scope, state })
     });
-    showToast(scope === 'groups' ? '💾 조편성이 구글 시트에 저장되었습니다!' : '💾 전체 데이터가 구글 시트에 저장되었습니다!');
+    const out = await res.json();
+    if (!out || !out.ok) {
+      return alert('시트 저장 실패: ' + ((out && out.error) || 'Apps Script 응답 오류 (암호 해시 불일치 또는 재배포 필요)'));
+    }
+    showToast(scope === 'pairing' ? '💾 조편성이 구글 시트에 저장되었습니다!' : '💾 전체 데이터가 구글 시트에 저장되었습니다!');
   } catch (err) {
-    alert('시트 저장 오류: ' + err.message);
+    alert('시트 저장 오류: ' + err.message + '\n(Apps Script 새 버전 배포 및 [모든 사용자] 권한을 확인해 주세요.)');
   }
 }
 
-document.getElementById('savePairingBtn').addEventListener('click', () => saveToSheet('groups'));
+document.getElementById('savePairingBtn').addEventListener('click', () => saveToSheet('pairing'));
 document.getElementById('clearPairingBtn').addEventListener('click', () => {
   if (!isAdmin) return;
   const group = state.groups.find(g => g.id === selectedGroupId);
