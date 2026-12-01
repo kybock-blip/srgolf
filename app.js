@@ -7,7 +7,6 @@ localStorage.removeItem('hwaseong_sangrok_pin_sha256');
 // ponytail: 빈 문자열이면 암호 초기화 상태 -> 최초 접속 시 새 암호를 입력받아 설정
 const ADMIN_PIN_SHA256 = '';
 const SUPER_PIN_SHA256 = '';
-const DEFAULT_SHEET_ID = '195eo5jKSlA6IZAp9NFtF0en7UHtAu6Q7ol93hnjHbNk'; // 27년조편성입력용
 const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbwSwIjcG1QEd7sCvWaE3GxVkmfqxzDJbzJpb8pVizSyR_rNMVGGn4yKz7XnE0ZlxzIq/exec';
 
 async function sha256Hex(text) {
@@ -992,6 +991,8 @@ document.getElementById('adminToggleBtn').addEventListener('click', async () => 
     isAdmin = false;
     adminPin = '';
     selectedSlot = null;
+    state.members = [];
+    saveState();
     renderAll();
     return showToast('운영진 종료되었습니다.');
   }
@@ -1002,6 +1003,7 @@ document.getElementById('adminToggleBtn').addEventListener('click', async () => 
   adminPin = hash;
   renderAll();
   showToast('🔓 운영진 편집이 활성화되었습니다.');
+  handleSheetPull(true);
 });
 
 document.getElementById('superToggleBtn').addEventListener('click', async () => {
@@ -1010,6 +1012,8 @@ document.getElementById('superToggleBtn').addEventListener('click', async () => 
     isAdmin = false;
     adminPin = '';
     selectedSlot = null;
+    state.members = [];
+    saveState();
     renderAll();
     return showToast('관리자 종료되었습니다.');
   }
@@ -1020,6 +1024,7 @@ document.getElementById('superToggleBtn').addEventListener('click', async () => 
   adminPin = hash;
   renderAll();
   showToast('🛡️ 관리자가 활성화되었습니다.');
+  handleSheetPull(true);
 });
 
 async function handlePinChange(label, storageKey, constName) {
@@ -1051,147 +1056,36 @@ document.getElementById('saveGasUrlBtn').addEventListener('click', () => {
   showToast('연동 URL이 저장되었습니다.');
 });
 
-function loadSheetGviz(spreadsheetId, sheetName) {
+// Apps Script JSONP 보안 동기화 (비공개 구글 시트 -> 일반회원에게는 조편성 이름만, 운영진/관리자 인증 시에만 전체 명부 로드)
+function loadFromGasJsonp(url, pin = '') {
   return new Promise((resolve, reject) => {
-    window.google = window.google || {};
-    window.google.visualization = window.google.visualization || {};
-    window.google.visualization.Query = window.google.visualization.Query || {};
-
+    const cbName = '__gasLoad_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
     const script = document.createElement('script');
+    const sep = url.includes('?') ? '&' : '?';
     const timer = setTimeout(() => {
-      script.remove();
-      reject(new Error(`시트(${sheetName}) 응답 시간 초과`));
-    }, 10000);
+      cleanup();
+      reject(new Error('Apps Script 응답 시간 초과'));
+    }, 12000);
 
-    window.google.visualization.Query.setResponse = (res) => {
+    function cleanup() {
       clearTimeout(timer);
+      delete window[cbName];
       script.remove();
-      if (res && res.status === 'ok' && res.table) {
-        resolve(res.table);
-      } else {
-        reject(new Error(`시트(${sheetName}) 데이터를 읽을 수 없습니다.`));
-      }
+    }
+
+    window[cbName] = (res) => {
+      cleanup();
+      resolve(res);
     };
 
     script.onerror = () => {
-      clearTimeout(timer);
-      script.remove();
-      reject(new Error(`시트(${sheetName}) 연결 실패`));
+      cleanup();
+      reject(new Error('Apps Script 연결 실패 (배포 설정을 확인해 주세요)'));
     };
 
-    script.src = `https://docs.google.com/spreadsheets/d/${spreadsheetId}/gviz/tq?tqx=out:json&headers=0&sheet=${encodeURIComponent(sheetName)}&_=${Date.now()}`;
+    script.src = `${url}${sep}action=load&pin=${encodeURIComponent(pin)}&callback=${cbName}&_=${Date.now()}`;
     document.body.appendChild(script);
   });
-}
-
-function cellVal(row, idx) {
-  if (!row || !row.c || !row.c[idx]) return '';
-  const cell = row.c[idx];
-  if (cell.v !== undefined && cell.v !== null && String(cell.v).trim() !== '') return String(cell.v).trim();
-  if (cell.f !== undefined && cell.f !== null) return String(cell.f).trim();
-  return '';
-}
-
-function cellFormatted(row, idx) {
-  if (!row || !row.c || !row.c[idx]) return '';
-  const cell = row.c[idx];
-  if (cell.f !== undefined && cell.f !== null && String(cell.f).trim() !== '') return String(cell.f).trim();
-  if (cell.v !== undefined && cell.v !== null) return String(cell.v).trim();
-  return '';
-}
-
-async function pullDirectlyFromGoogleSheets(sheetId, silent = false) {
-  // 1. 27명단 탭 실시간 파싱
-  const memberTable = await loadSheetGviz(sheetId, '27명단');
-  const newMembers = [];
-  (memberTable.rows || []).forEach(r => {
-    const name = cellVal(r, 1);
-    if (!name || name === '이름') return;
-    const region = cellVal(r, 2);
-    const phone = cellVal(r, 3);
-    const note = cellVal(r, 4);
-    const colF = cellVal(r, 5);
-    let status = 'ACTIVE27';
-    let recommender = '';
-    if (note.includes('休')) {
-      status = 'REST';
-    } else if (note.includes('대기') || note.includes('新')) {
-      status = 'WAIT';
-      recommender = (colF && colF !== '1' && colF !== '1.0') ? colF : '';
-    }
-    newMembers.push({
-      no: newMembers.length + 1,
-      name,
-      region,
-      phone,
-      fee27: colF === '1' || colF === '1.0',
-      status,
-      note,
-      recommender
-    });
-  });
-
-  // 2. 4개 연단체 탭 실시간 파싱 (1경인골프, 2경인상록, 3부천골프홀릭, 4상록춘추)
-  for (const group of state.groups) {
-    try {
-      const gTable = await loadSheetGviz(sheetId, group.id);
-      const rows = gTable.rows || [];
-      const sheetMembers = [];
-
-      // 좌측 A열(순서)에 번호가 있는 행(Row 5~)에서 회장, 총무, 소속 회원 실시간 추출
-      for (let i = 3; i < rows.length; i++) {
-        const seq = parseFloat(cellVal(rows[i], 0));
-        if (isNaN(seq)) continue;
-        const mName = cellFormatted(rows[i], 2);
-        const role = cellFormatted(rows[i], 5);
-        if (mName && mName !== '#N/A' && mName !== '이름') {
-          if (!sheetMembers.includes(mName)) sheetMembers.push(mName);
-          if (role === '회장') group.president = mName;
-          if (role === '총무') group.secretary = mName;
-        }
-      }
-      // 시트에 1명이라도 있으면 시트 명단을 그대로 반영 (임의 데모 데이터 완전 제거)
-      if (sheetMembers.length >= 1) {
-        group.members = sheetMembers;
-      }
-
-      // 우측 H~O열 (col 7~14) 월별 조편성 실시간 반영 (빈칸이면 빈칸 그대로 초기화)
-      const monthKeys = Object.keys(group.meetings);
-      let currentMonthIdx = -1;
-      for (let i = 1; i < rows.length; i++) {
-        const colH = cellFormatted(rows[i], 7);
-        if (colH === '1조') currentMonthIdx++;
-        if (['1조', '2조', '3조'].includes(colH) && currentMonthIdx >= 0 && currentMonthIdx < monthKeys.length) {
-          const mKey = monthKeys[currentMonthIdx];
-          const mt = group.meetings[mKey];
-          const fIdx = colH === '1조' ? 0 : (colH === '2조' ? 1 : 2);
-          const timeStr = cellFormatted(rows[i], 9);
-          const courseStr = cellFormatted(rows[i], 10);
-          const p1 = cellFormatted(rows[i], 11);
-          const p2 = cellFormatted(rows[i], 12);
-          const p3 = cellFormatted(rows[i], 13);
-          const p4 = cellFormatted(rows[i], 14);
-
-          mt.flights[fIdx].time = timeStr || '';
-          mt.flights[fIdx].course = courseStr || '';
-          if (p1 === '취' && p2 === '소') {
-            mt.canceled = true;
-            mt.flights[fIdx].players = ['', '', '', ''];
-          } else {
-            if (fIdx === 0) mt.canceled = false;
-            mt.flights[fIdx].players = [p1 || '', p2 || '', p3 || '', p4 || ''];
-          }
-        }
-      }
-    } catch (_) {}
-  }
-
-  if (newMembers.length > 0) {
-    state.members = newMembers;
-  }
-  saveState();
-  renderAll();
-  if (!silent) showToast('✅ 구글 시트 최신 변경사항이 반영되었습니다!');
 }
 
 async function handleSheetPull(silent = false) {
@@ -1199,16 +1093,32 @@ async function handleSheetPull(silent = false) {
   const inputUrl = inputEl ? inputEl.value.trim() : '';
   if (inputUrl) localStorage.setItem(GAS_URL_KEY, inputUrl);
 
-  let sheetId = DEFAULT_SHEET_ID;
-  const match = inputUrl.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
-  if (match) sheetId = match[1];
+  const url = (inputUrl || localStorage.getItem(GAS_URL_KEY) || DEFAULT_GAS_URL).trim();
+  if (!url || !url.includes('script.google.com')) {
+    if (!silent) alert('Apps Script 웹앱 URL이 설정되지 않았습니다.');
+    return;
+  }
 
   try {
-    if (!silent) showToast('구글 시트(27년조편성입력용) 최신 데이터 동기화 중...');
-    await pullDirectlyFromGoogleSheets(sheetId, silent);
+    if (!silent) showToast('최신 조편성 데이터를 불러오는 중...');
+    const data = await loadFromGasJsonp(url, isAdmin ? adminPin : '');
+    if (data && data.ok === false) {
+      throw new Error(data.error || '시트 읽기 오류');
+    }
+    if (data && Array.isArray(data.groups) && data.groups.length > 0) {
+      state.groups = data.groups;
+    }
+    if (isAdmin && data && Array.isArray(data.members) && data.members.length > 0) {
+      state.members = data.members;
+    } else if (!isAdmin) {
+      state.members = [];
+    }
+    saveState();
+    renderAll();
     if (syncDialog.open) syncDialog.close();
+    if (!silent) showToast('✅ 최신 데이터가 반영되었습니다!');
   } catch (err) {
-    if (!silent) alert('시트 불러오기 오류: ' + err.message);
+    if (!silent) alert('데이터 불러오기 오류: ' + err.message);
   }
 }
 
