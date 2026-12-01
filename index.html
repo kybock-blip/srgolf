@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#166534" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>2027 화성상록회</title>
+  <link rel="stylesheet" href="style.css?v=202726" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">⛳</span>
+      <div>
+        <h1>2027 화성상록회</h1>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button id="quickRefreshBtn" class="btn btn-outline btn-sm super-only hidden" title="구글 시트에서 최신 데이터 즉시 새로고침">🔄 시트 새로고침</button>
+      <button id="syncBtn" class="btn btn-outline btn-sm super-only hidden" title="구글 시트 연동 설정">☁️ 연동 설정</button>
+      <button id="adminToggleBtn" class="btn btn-admin btn-sm">🔒 운영진</button>
+      <button id="superToggleBtn" class="btn btn-super btn-sm">🛡️ 관리자</button>
+    </div>
+  </header>
+
+  <nav class="main-tabs admin-only hidden" role="tablist">
+    <button class="tab-btn active" data-tab="schedule">📅 1. 월별 조편성 · 일정</button>
+    <button class="tab-btn admin-only hidden" data-tab="teams">⛳ 2. 연단체(반) 팀 구성</button>
+    <button class="tab-btn super-only hidden" data-tab="members">👥 3. 회원 · 회비 관리</button>
+  </nav>
+
+  <div id="adminBanner" class="admin-banner hidden">
+    <span id="adminBannerText">🛠️ <strong>운영진 편집 활성화</strong> — 월별 조편성 편집 가능</span>
+    <div class="banner-actions super-only hidden">
+      <button id="changePinBtn" class="btn btn-outline btn-sm">🔑 운영진 암호</button>
+      <button id="changeSuperPinBtn" class="btn btn-outline btn-sm">🔑 관리자 암호</button>
+      <button id="saveSheetBtn" class="btn btn-primary btn-sm">💾 구글 시트에 즉시 저장</button>
+      <button id="exportJsonBtn" class="btn btn-outline btn-sm">📥 백업(JSON)</button>
+    </div>
+  </div>
+
+  <main class="container">
+    <!-- TAB 1: 월별 조편성 & 연간 일정 (조편성 좌측 메인, 연간일정표 우측 작게 배치) -->
+    <section id="tab-schedule" class="tab-panel active">
+      <div class="group-bar">
+        <div id="groupSubTabs" class="sub-tabs"></div>
+        <div class="month-bar" id="monthSubTabs"></div>
+      </div>
+
+      <div class="schedule-main-layout">
+        <div class="pairing-main-col">
+          <div class="card pairing-board">
+            <div class="card-header">
+              <div>
+                <h2 id="currentMeetingTitle">1경인골프 - 1월 정기모임</h2>
+                <p id="currentMeetingMeta" class="subtitle"></p>
+              </div>
+              <div class="header-btns">
+                <button id="copyKakaoBtn" class="btn btn-kakao admin-only hidden">💬 카톡공지복사</button>
+                <button id="savePairingBtn" class="btn btn-primary admin-only hidden">💾 조편성저장</button>
+                <button type="button" id="clearPairingBtn" class="btn btn-danger-outline admin-only hidden">🗑️ 조편성삭제</button>
+                <button id="autoPairBtn" class="btn btn-outline super-only hidden">🎲 자동조편성</button>
+                <button id="toggleCancelBtn" class="btn btn-outline super-only hidden">☔ 취소전환</button>
+              </div>
+            </div>
+
+            <div id="batchMetaBar" class="batch-meta-bar admin-only hidden">
+              <div class="batch-group">
+                <span class="batch-label">⛳ 코스</span>
+                <div class="course-btns">
+                  <button type="button" class="course-btn" data-course="동">동</button>
+                  <button type="button" class="course-btn" data-course="서">서</button>
+                  <button type="button" class="course-btn" data-course="남">남</button>
+                </div>
+              </div>
+              <div class="batch-group">
+                <label for="batchTimeInput" class="batch-label">⏰ 1조 시간</label>
+                <input type="text" id="batchTimeInput" class="batch-time-input" inputmode="numeric" maxlength="5" placeholder="0710" />
+                <span class="hint">4자리 숫자 (오전 7시 10분=0710)</span>
+              </div>
+            </div>
+
+            <div id="flightsContainer" class="flights-grid"></div>
+          </div>
+
+          <div id="rosterSidebar" class="card roster-sidebar admin-only hidden">
+            <div class="card-header">
+              <h3>🏌️ 소속 회원 및 참석 배정 (운영진 전용)</h3>
+              <span id="rosterCountBadge" class="badge">0명</span>
+            </div>
+            <p class="hint">빈 조의 슬롯을 먼저 선택한 뒤 아래 회원을 클릭하면 배정됩니다. (괄호는 올해 누적 참석수)</p>
+            <div id="groupRosterList" class="roster-list"></div>
+            <div class="guest-box">
+              <label for="guestMemberSelect">타 단체/대기 회원 게스트 추가</label>
+              <div class="row-gap">
+                <select id="guestMemberSelect"></select>
+                <button id="addGuestToFlightBtn" class="btn btn-outline btn-sm">+ 조 투입</button>
+              </div>
+              <label for="externalGuestInput" style="display:block;margin-top:10px;">비회원(외부 게스트) 직접 입력</label>
+              <div class="row-gap">
+                <input type="text" id="externalGuestInput" placeholder="비회원 이름 입력 (예: 홍길동)" />
+                <button id="addExternalGuestBtn" class="btn btn-outline btn-sm">+ 비회원 투입</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <aside class="card annual-card compact-annual">
+          <details id="annualDetails">
+            <summary><strong>🗓️ 2027 연간 일정표</strong> <span class="hint">(날짜를 누르면 해당 월로 이동)</span></summary>
+            <div class="table-wrap">
+              <table id="annualMatrixTable" class="matrix-table compact-matrix"></table>
+            </div>
+          </details>
+        </aside>
+      </div>
+    </section>
+
+    <!-- TAB 2: 연단체 팀 구성 -->
+    <section id="tab-teams" class="tab-panel">
+      <div class="teams-grid" id="teamsAssignmentGrid"></div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3>⏳ 미배정 활동 회원 목록</h3>
+          <span class="hint">회원 카드를 클릭한 뒤 배정할 단체를 선택하세요.</span>
+        </div>
+        <div id="unassignedMembersPool" class="chip-pool"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: 회원 및 회비 관리 -->
+    <section id="tab-members" class="tab-panel">
+      <div class="stats-row" id="memberStatsRow"></div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="filter-bar">
+            <input type="search" id="memberSearchInput" placeholder="이름, 거주지, 연락처, 추천인 검색..." />
+            <select id="memberCategoryFilter">
+              <option value="ALL">전체 인원</option>
+              <option value="ACTIVE27">27년 활동회원 (회비납부)</option>
+              <option value="WAIT">대기 / 신규회원 (대기·新)</option>
+              <option value="REST">휴회 회원 (25休~27休)</option>
+            </select>
+          </div>
+          <button id="addMemberBtn" class="btn btn-primary btn-sm admin-only hidden">+ 신규 회원 등록</button>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table" id="membersTable">
+            <thead>
+              <tr>
+                <th>NO</th>
+                <th>이름</th>
+                <th>구분</th>
+                <th>거주지</th>
+                <th>연락처</th>
+                <th>27회비</th>
+                <th>소속 연단체</th>
+                <th>비고 / 추천인</th>
+                <th class="admin-only hidden">관리</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 구글 시트 연동 설정 모달 -->
+  <dialog id="syncDialog" class="modal">
+    <form method="dialog" class="modal-box">
+      <h3>☁️ 구글 스프레드시트 실시간 연동</h3>
+      <p class="hint">
+        <strong>1) 시트 불러오기 (설정 불필요):</strong> 아래 <code>[🔄 시트에서 최신 데이터 불러오기]</code> 버튼을 누르면
+        <code>27년조편성입력용</code> 구글 시트에서 직접 최신 명단과 조편성을 불러옵니다.<br/>
+        <strong>2) 웹에서 시트로 저장하기 (선택):</strong> 웹에서 수정한 내용을 구글 시트에 자동 덮어쓰려면
+        <code>google-apps-script.gs</code>를 웹앱으로 배포한 뒤 아래에 <code>/exec</code> URL을 입력하세요.
+      </p>
+      <label>
+        Google Apps Script 웹앱 URL (시트 저장용 · 선택사항)
+        <input type="url" id="gasUrlInput" placeholder="비워두어도 [시트 불러오기]는 즉시 작동합니다 (https://script.google.com/.../exec)" />
+      </label>
+      <div class="modal-actions">
+        <button type="button" id="pullFromSheetBtn" class="btn btn-primary">🔄 시트에서 최신 데이터 불러오기</button>
+        <button type="button" id="saveGasUrlBtn" class="btn btn-outline">저장용 URL 등록</button>
+        <button type="submit" class="btn btn-outline">닫기</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 비밀번호 입력 모달 -->
+  <dialog id="pinDialog" class="modal pin-modal">
+    <form id="pinForm" class="pin-box" novalidate>
+      <div id="pinIcon" class="pin-icon">🔒</div>
+      <h3 id="pinTitle" class="pin-title">운영진 인증</h3>
+      <p id="pinDesc" class="pin-desc">비밀번호를 입력해 주세요</p>
+      <input type="password" id="pinInput" class="pin-input" placeholder="비밀번호" autocomplete="current-password" />
+      <p id="pinError" class="pin-error hidden">비밀번호가 일치하지 않습니다.</p>
+      <div class="pin-actions">
+        <button type="button" id="pinCancelBtn" class="btn btn-outline">취소</button>
+        <button type="submit" class="btn btn-primary">확인</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="app.js?v=202727"></script>
+</body>
+</html>
