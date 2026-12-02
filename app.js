@@ -478,10 +478,11 @@ function renderPairingBoard() {
   const group = state.groups.find(g => g.id === selectedGroupId);
   const meeting = group.meetings[selectedMonth];
   const shortDate = formatShortDate(meeting.date);
+  const cadence = group.rule.includes('/') ? group.rule.split('/')[1].trim() : group.rule;
   document.getElementById('currentMeetingTitle').textContent =
     `${group.title} — ${selectedMonth} (${shortDate})${meeting.canceled ? ' [취소]' : ''}`;
   document.getElementById('currentMeetingMeta').textContent =
-    `정모일 ${shortDate}  ·  회장 ${group.president || '-'}  ·  ${group.rule}`;
+    `정모일 ${shortDate}  ·  회장 ${group.president || '-'}  ·  ${cadence}`;
 
   // 상단 일괄 입력 바 동기화 (코스: 동/서/남, 1조 시간)
   const firstCourse = meeting.flights[0]?.course || '';
@@ -720,7 +721,7 @@ document.getElementById('copyKakaoBtn').addEventListener('click', async () => {
 
   try {
     await navigator.clipboard.writeText(lines.join('\n'));
-    showToast('💬 카카오톡 공지 문구가 복사되었습니다!');
+    showToast('카카오톡 공지 문구가 복사되었습니다.');
   } catch (_) {
     prompt('아래 내용을 복사해 단톡방에 붙여넣으세요:', lines.join('\n'));
   }
@@ -1002,7 +1003,7 @@ document.getElementById('adminToggleBtn').addEventListener('click', async () => 
   isSuperAdmin = false;
   adminPin = hash;
   renderAll();
-  showToast('🔓 운영진 편집이 활성화되었습니다.');
+  showToast('운영진 편집이 활성화되었습니다.');
   handleSheetPull(true);
 });
 
@@ -1023,7 +1024,7 @@ document.getElementById('superToggleBtn').addEventListener('click', async () => 
   isSuperAdmin = true;
   adminPin = hash;
   renderAll();
-  showToast('🛡️ 관리자가 활성화되었습니다.');
+  showToast('관리자가 활성화되었습니다.');
   handleSheetPull(true);
 });
 
@@ -1116,7 +1117,7 @@ async function handleSheetPull(silent = false) {
     saveState();
     renderAll();
     if (syncDialog.open) syncDialog.close();
-    if (!silent) showToast('✅ 최신 데이터가 반영되었습니다!');
+    if (!silent) showToast('최신 데이터가 반영되었습니다.');
   } catch (err) {
     if (!silent) alert('데이터 불러오기 오류: ' + err.message);
   }
@@ -1134,7 +1135,7 @@ async function saveToSheet(scope = 'pairing') {
       syncDialog.showModal();
       return alert('시트에 저장하려면 Apps Script 웹앱 주소(https://script.google.com/macros/s/.../exec)를 연동 설정에 등록해 주세요.');
     }
-    return showToast('💾 조편성이 기기에 저장되었습니다. (시트 자동 반영은 관리자 연동 필요)');
+    return showToast('조편성이 기기에 저장되었습니다. (시트 자동 반영은 관리자 연동 필요)');
   }
   try {
     showToast(scope === 'pairing' ? '조편성을 구글 시트에 저장 중...' : '구글 시트에 전체 저장 중...');
@@ -1149,7 +1150,7 @@ async function saveToSheet(scope = 'pairing') {
     if (!out || !out.ok) {
       return alert('시트 저장 실패: ' + ((out && out.error) || 'Apps Script 응답 오류 (암호 해시 불일치 또는 재배포 필요)'));
     }
-    showToast(scope === 'pairing' ? '💾 조편성이 구글 시트에 저장되었습니다!' : '💾 전체 데이터가 구글 시트에 저장되었습니다!');
+    showToast(scope === 'pairing' ? '조편성이 구글 시트에 저장되었습니다.' : '전체 데이터가 구글 시트에 저장되었습니다.');
   } catch (err) {
     alert('시트 저장 오류: ' + err.message + '\n(Apps Script 새 버전 배포 및 [모든 사용자] 권한을 확인해 주세요.)');
   }
@@ -1170,7 +1171,7 @@ document.getElementById('clearPairingBtn').addEventListener('click', () => {
   selectedSlot = null;
   saveState();
   renderAll();
-  showToast('🗑️ 조편성이 모두 삭제되었습니다. (시트 반영 시 [조편성 저장] 클릭)');
+  showToast('조편성이 모두 삭제되었습니다. (시트 반영 시 [조편성저장] 클릭)');
 });
 document.getElementById('saveSheetBtn').addEventListener('click', () => saveToSheet('all'));
 

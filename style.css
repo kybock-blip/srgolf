@@ -359,13 +359,13 @@ body {
 }
 
 .month-bar .pill-btn {
-  padding: 6px 12px;
+  padding: 5px 10px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
   background: var(--surface);
   font-family: var(--font-sans);
   font-weight: 500;
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
   cursor: pointer;
@@ -548,16 +548,17 @@ body {
 /* ---------- Scorecard Flights Grid ---------- */
 .flights-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
 }
 
 .flight-card {
   border: 1px solid var(--border);
   border-top: 2px solid var(--pine);
   border-radius: var(--radius);
-  padding: 11px 12px;
+  padding: 10px;
   background: var(--surface-alt);
+  min-width: 0;
 }
 
 .flight-card.highlight-me {
@@ -1127,10 +1128,11 @@ body {
   }
 
   .sub-tabs .pill-btn {
-    flex-shrink: 0;
+    flex: 1 1 auto;
+    text-align: center;
     white-space: nowrap;
-    padding: 6px 12px;
-    font-size: 0.92rem;
+    padding: 6px 4px;
+    font-size: 0.84rem;
   }
 
   .month-bar .pill-btn {
@@ -1154,10 +1156,12 @@ body {
   .card-header h2,
   .card-header h3 {
     font-size: 1.02rem;
+    word-break: keep-all;
   }
 
   #currentMeetingMeta {
     font-size: 0.82rem;
+    word-break: keep-all;
   }
 
   .header-btns {
