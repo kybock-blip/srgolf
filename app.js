@@ -328,10 +328,10 @@ function renderAll() {
 function renderAdminVisibility() {
   document.getElementById('adminBanner').classList.toggle('hidden', !isAdmin);
   document.getElementById('adminBannerText').innerHTML = isSuperAdmin
-    ? '🛡️ <strong>관리자 활성화</strong> — 회원·회비 관리, 암호 변경, 시트 저장 및 백업 가능'
-    : '🛠️ <strong>운영진 편집 활성화</strong> — 월별 조편성 편집 가능';
-  document.getElementById('adminToggleBtn').textContent = (isAdmin && !isSuperAdmin) ? '🔓 운영진 종료' : '🔒 운영진';
-  document.getElementById('superToggleBtn').textContent = isSuperAdmin ? '🔓 관리자 종료' : '🛡️ 관리자';
+    ? '<strong>관리자 활성화</strong> — 회원·회비 관리, 암호 변경, 시트 저장 및 백업 가능'
+    : '<strong>운영진 편집 활성화</strong> — 월별 조편성 편집 가능';
+  document.getElementById('adminToggleBtn').textContent = (isAdmin && !isSuperAdmin) ? '운영진 종료' : '운영진';
+  document.getElementById('superToggleBtn').textContent = isSuperAdmin ? '관리자 종료' : '관리자';
   document.querySelectorAll('.admin-only').forEach(el => el.classList.toggle('hidden', !isAdmin));
   document.querySelectorAll('.super-only').forEach(el => el.classList.toggle('hidden', !isSuperAdmin));
   const activeTab = document.querySelector('.tab-panel.active')?.id;
@@ -479,9 +479,9 @@ function renderPairingBoard() {
   const meeting = group.meetings[selectedMonth];
   const shortDate = formatShortDate(meeting.date);
   document.getElementById('currentMeetingTitle').textContent =
-    `${group.title} — ${selectedMonth} 정기모임 (${shortDate}) ${meeting.canceled ? '☔ [취소/휴회]' : ''}`;
+    `${group.title} — ${selectedMonth} (${shortDate})${meeting.canceled ? ' [취소]' : ''}`;
   document.getElementById('currentMeetingMeta').textContent =
-    `정모일: ${shortDate} | 회장: ${group.president} | 규칙: ${group.rule}`;
+    `정모일 ${shortDate}  ·  회장 ${group.president || '-'}  ·  ${group.rule}`;
 
   // 상단 일괄 입력 바 동기화 (코스: 동/서/남, 1조 시간)
   const firstCourse = meeting.flights[0]?.course || '';
@@ -501,8 +501,8 @@ function renderPairingBoard() {
         <div class="flight-meta">
           ${isAdmin
             ? `<input type="text" inputmode="numeric" maxlength="5" placeholder="07:30" value="${normTime}" aria-label="${f.no} 시간" onchange="updateFlightMeta(${fIdx},'time',this.value)" />
-               <span class="badge">⛳ ${f.course || '코스미정'}</span>`
-            : `<span class="badge">⏰ ${normTime || '시간미정'}</span><span class="badge">⛳ ${f.course || '코스미정'}</span>`
+               <span class="meta-pill course-pill">${f.course ? `${f.course} 코스` : '코스미정'}</span>`
+            : `<span class="meta-pill">${normTime || '시간미정'}</span><span class="meta-pill course-pill">${f.course ? `${f.course} 코스` : '코스미정'}</span>`
           }
         </div>
       </div>
@@ -738,7 +738,7 @@ function renderTeamsTab() {
         </div>
         <span class="badge">${g.members.length}명</span>
       </div>
-      <p class="hint" style="margin-bottom:8px;">👑 회장: <strong>${g.president}</strong></p>
+      <p class="hint" style="margin-bottom:10px;">회장 <strong>${g.president || '-'}</strong></p>
       <div class="team-member-list">
         ${g.members.map((name, idx) => {
           const m = state.members.find(x => x.name === name);
@@ -748,7 +748,7 @@ function renderTeamsTab() {
           return `<div class="team-member-row ${highlightMember === name ? 'is-me' : ''}">
             <div class="team-member-info">
               <span class="team-member-name">${idx + 1}. ${role ? `<span class="role-tag">${role}</span> ` : ''}<strong>${name}</strong></span>
-              <span class="team-member-sub">📍 ${region}${phone ? ` · 📞 <a href="tel:${phone}">${phone}</a>` : ''}</span>
+              <span class="team-member-sub">${region}${phone ? ` · <a href="tel:${phone}">${phone}</a>` : ''}</span>
             </div>
             ${isAdmin ? `<button class="remove-slot-btn" onclick="toggleTeamMember('${g.id}','${name}')" title="제외">×</button>` : ''}
           </div>`;
@@ -764,7 +764,7 @@ function renderTeamsTab() {
     : unassigned.map(m => `<div class="team-member-row unassigned-row">
         <div class="team-member-info">
           <span class="team-member-name"><strong>${m.name}</strong> ${m.note ? `<span class="badge badge-new">${m.note}</span>` : ''}</span>
-          <span class="team-member-sub">📍 ${m.region || '-'}${m.phone ? ` · 📞 <a href="tel:${m.phone}">${m.phone}</a>` : ''}</span>
+          <span class="team-member-sub">${m.region || '-'}${m.phone ? ` · <a href="tel:${m.phone}">${m.phone}</a>` : ''}</span>
         </div>
         ${isAdmin ? `<div class="assign-btns">${state.groups.map(g => `<button class="btn btn-outline btn-sm" style="padding:3px 7px;font-size:0.75rem;" onclick="toggleTeamMember('${g.id}','${m.name}')">+${g.id.slice(1,3)}</button>`).join('')}</div>` : ''}
       </div>`).join('');
@@ -954,7 +954,7 @@ function openPinModal({ icon, title, desc, validate }) {
 }
 
 async function authenticateRole({ label, codeHash, storageKey, isSuper }) {
-  const icon = isSuper ? '🛡️' : '🔒';
+  const icon = isSuper ? 'ADMIN ACCESS' : 'STAFF ACCESS';
   const customHash = localStorage.getItem(storageKey);
   if (!codeHash && !customHash) {
     const newPin = await openPinModal({
