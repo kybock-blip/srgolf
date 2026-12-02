@@ -22,7 +22,7 @@ const INITIAL_DATA = {
   groups: [
     {
       id: '1경인골프',
-      title: '1경인골프 (경인골프회)',
+      title: '1경인골프',
       rule: '1,3,4,5,6,7,8,9,10월 / 1번째 월요일 (3팀)',
       president: '',
       secretary: '',
@@ -77,7 +77,7 @@ const INITIAL_DATA = {
     },
     {
       id: '2경인상록',
-      title: '2경인상록 (경인상록회)',
+      title: '2경인상록',
       rule: '2,3,4,5,6,7,8,9,11월 / 4번째 금요일 (3팀)',
       president: '',
       secretary: '',
@@ -132,7 +132,7 @@ const INITIAL_DATA = {
     },
     {
       id: '3부천골프홀릭',
-      title: '3부천골프홀릭 (부천골프홀릭)',
+      title: '3부천골프홀릭',
       rule: '2,3,4,5,6,7,8,9,11월 / 3번째 화요일 (3팀)',
       president: '',
       secretary: '',
@@ -187,7 +187,7 @@ const INITIAL_DATA = {
     },
     {
       id: '4상록춘추',
-      title: '4상록춘추 (상록춘추)',
+      title: '4상록춘추',
       rule: '2,3,4,5,6,7,8,9,11월 / 1번째 월요일 (3팀)',
       president: '',
       secretary: '',
@@ -479,8 +479,9 @@ function renderPairingBoard() {
   const meeting = group.meetings[selectedMonth];
   const shortDate = formatShortDate(meeting.date);
   const cadence = group.rule.includes('/') ? group.rule.split('/')[1].trim() : group.rule;
+  const cleanTitle = (group.title || group.id).replace(/\s*\([^)]*\)\s*/g, '').trim();
   document.getElementById('currentMeetingTitle').textContent =
-    `${group.title} — ${selectedMonth} (${shortDate})${meeting.canceled ? ' [취소]' : ''}`;
+    `${cleanTitle} — ${selectedMonth} (${shortDate})${meeting.canceled ? ' [취소]' : ''}`;
   document.getElementById('currentMeetingMeta').textContent =
     `정모일 ${shortDate}  ·  회장 ${group.president || '-'}  ·  ${cadence}`;
 
@@ -708,7 +709,7 @@ document.getElementById('copyKakaoBtn').addEventListener('click', async () => {
   const group = state.groups.find(g => g.id === selectedGroupId);
   const mt = group.meetings[selectedMonth];
   const lines = [
-    `⛳ [${group.title}] ${selectedMonth} 정기모임 조편성 안내`,
+    `⛳ [${(group.title || group.id).replace(/\s*\([^)]*\)\s*/g, '').trim()}] ${selectedMonth} 정기모임 조편성 안내`,
     `📅 일시: ${formatShortDate(mt.date)}`,
     `👑 회장: ${group.president}`,
     mt.canceled ? `\n☔ 해당 월 정기모임은 취소(휴회)되었습니다.` : '',
@@ -734,7 +735,7 @@ function renderTeamsTab() {
     return `<div class="team-col">
       <div class="team-col-header">
         <div>
-          <h3>${g.title}</h3>
+          <h3>${(g.title || g.id).replace(/\s*\([^)]*\)\s*/g, '').trim()}</h3>
           <p class="hint">${g.rule}</p>
         </div>
         <span class="badge">${g.members.length}명</span>
