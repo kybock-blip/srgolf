@@ -445,11 +445,16 @@ window.selectMonth = function(m) {
 
 function normalizeTime(val) {
   const s = String(val || '').trim();
+  if (!s) return '';
+  const isPM = /오후|\bPM\b/i.test(s);
+  const isAM = /오전|\bAM\b/i.test(s);
   let h, m;
-  const colon = s.match(/^(\d{1,2}):(\d{2})/);
+  const colon = s.match(/(\d{1,2}):(\d{2})/);
   if (colon) {
     h = parseInt(colon[1], 10);
     m = parseInt(colon[2], 10);
+    if (isPM && h < 12) h += 12;
+    if (isAM && h === 12) h = 0;
   } else {
     const digits = s.replace(/\D/g, '');
     if (digits.length === 3) {
